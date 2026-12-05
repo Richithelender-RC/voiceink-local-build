@@ -1,0 +1,20 @@
+name: build-local
+on: workflow_dispatch
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - run: xcodebuild -version && swift --version && cmake --version | head -1
+      - run: make local LOCAL_CODESIGN_IDENTITY=-
+      - name: Package
+        run: |
+          ditto -c -k --keepParent "$HOME/Downloads/VoiceInk.app" VoiceInk-local.zip
+          codesign -dv "$HOME/Downloads/VoiceInk.app" 2>&1 | head -5
+          strings "$HOME/Downloads/VoiceInk.app/Contents/MacOS/VoiceInk" | grep -ci "trial has ended" || true
+          /usr/libexec/PlistBuddy -c "Print :SUEnableAutomaticChecks" -c "Print :SUFeedURL" "$HOME/Downloads/VoiceInk.app/Contents/Info.plist" || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VoiceInk-local
+          path: VoiceInk-local.zip
